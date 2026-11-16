@@ -8,23 +8,222 @@ body,
   min-height: 100%;
 }
 
+html {
+  scroll-behavior: smooth;
+  font-size: 118%; /* scales every rem-based size up ~18% */
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #0f172a;
-  background: #f8fafc;
+  background: #f6f8fb;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
   box-sizing: border-box;
 }
 
+::selection {
+  background: #99f6e4;
+  color: #042f2e;
+}
+
+@layer base {
+  /* Consistent, modern form controls across every legacy page */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    border-radius: 0.625rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: #14b8a6;
+    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.2);
+  }
+
+  button {
+    transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.1s;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
+
+  /* Soften the old flat boxes used throughout the pages */
+  .shadow {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+  }
+
+  .rounded-lg {
+    border-radius: 0.875rem;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 hover:shadow-glow;
+  }
+  .btn-secondary {
+    @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50;
+  }
+  .btn-ghost {
+    @apply btn text-slate-600 hover:bg-slate-100;
+  }
+
+  .card {
+    @apply rounded-2xl border border-slate-200/70 bg-white shadow-soft;
+  }
+  .card-hover {
+    @apply card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift;
+  }
+
+  .field {
+    @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-brand-600;
+  }
+
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+}
+
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
 .leaflet-container {
   width: 100%;
   height: 100%;
   z-index: 0;
+  border-radius: 0.875rem;
 }
 
 .leaflet-control-attribution {
   font-size: 10px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ================= Night mode =================
+   Legacy pages use fixed gray/slate/white utilities, so they are remapped here
+   instead of editing every page. */
+html.dark body { background: #0b1220; color: #e2e8f0; }
+
+.dark .bg-white { background-color: #131c2e; }
+.dark .bg-gray-50, .dark .bg-slate-50 { background-color: #0f1729; }
+.dark .bg-gray-100, .dark .bg-slate-100 { background-color: #1b2740; }
+.dark .bg-gray-200, .dark .bg-slate-200 { background-color: #2a3956; }
+
+.dark .text-gray-900, .dark .text-slate-900, .dark .text-gray-800, .dark .text-slate-800 { color: #f1f5f9; }
+.dark .text-gray-700, .dark .text-slate-700, .dark .text-gray-600, .dark .text-slate-600 { color: #cbd5e1; }
+.dark .text-gray-500, .dark .text-slate-500 { color: #94a3b8; }
+
+.dark .border, .dark .border-gray-100, .dark .border-slate-100,
+.dark .border-gray-200, .dark .border-slate-200, .dark .border-gray-300, .dark .border-slate-300,
+.dark .border-t, .dark .border-b, .dark .border-y { border-color: #2a3956; }
+.dark .divide-y > :not([hidden]) ~ :not([hidden]) { border-color: #2a3956; }
+
+.dark .hover\:bg-gray-50:hover, .dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-gray-100:hover, .dark .hover\:bg-slate-100:hover { background-color: #1b2740; }
+
+/* tinted status surfaces */
+.dark .bg-blue-50, .dark .bg-brand-50 { background-color: rgba(20, 184, 166, 0.12); }
+.dark .bg-blue-100, .dark .bg-brand-100 { background-color: rgba(20, 184, 166, 0.22); }
+.dark .text-blue-600, .dark .text-blue-700, .dark .text-blue-800, .dark .text-blue-900,
+.dark .text-brand-600, .dark .text-brand-700, .dark .text-brand-800 { color: #5eead4; }
+.dark .bg-red-50 { background-color: rgba(239, 68, 68, 0.12); }
+.dark .bg-red-100 { background-color: rgba(239, 68, 68, 0.2); }
+.dark .text-red-600, .dark .text-red-700, .dark .text-red-800, .dark .text-red-900 { color: #fca5a5; }
+.dark .bg-green-50, .dark .bg-emerald-50 { background-color: rgba(34, 197, 94, 0.12); }
+.dark .bg-green-100, .dark .bg-emerald-100 { background-color: rgba(34, 197, 94, 0.2); }
+.dark .text-green-600, .dark .text-green-700, .dark .text-green-800, .dark .text-emerald-700, .dark .text-emerald-800 { color: #86efac; }
+.dark .bg-yellow-50, .dark .bg-amber-50, .dark .bg-orange-50 { background-color: rgba(245, 158, 11, 0.12); }
+.dark .bg-yellow-100, .dark .bg-amber-100, .dark .bg-orange-100 { background-color: rgba(245, 158, 11, 0.2); }
+.dark .text-yellow-700, .dark .text-yellow-800, .dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900,
+.dark .text-orange-700, .dark .text-orange-800, .dark .text-orange-900 { color: #fcd34d; }
+.dark .border-red-200, .dark .border-red-300 { border-color: rgba(239, 68, 68, 0.4); }
+.dark .border-amber-200, .dark .border-orange-200, .dark .border-yellow-200 { border-color: rgba(245, 158, 11, 0.4); }
+.dark .border-green-200, .dark .border-emerald-200 { border-color: rgba(34, 197, 94, 0.4); }
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.dark select,
+.dark textarea {
+  background-color: #0f1729;
+  color: #e2e8f0;
+  border-color: #33456a;
+}
+.dark input::placeholder, .dark textarea::placeholder { color: #64748b; }
+
+.dark .btn-secondary { background-color: #131c2e; color: #e2e8f0; border-color: #33456a; }
+.dark .btn-secondary:hover { background-color: #1b2740; }
+.dark .btn-ghost { color: #cbd5e1; }
+.dark .btn-ghost:hover { background-color: #1b2740; }
+
+.dark .card { background-color: #131c2e; border-color: #2a3956; box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25); }
+.dark .field { background-color: #0f1729; color: #e2e8f0; border-color: #33456a; }
+.dark .shadow, .dark .shadow-sm, .dark .shadow-md, .dark .shadow-lg { box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 6px 20px rgba(0,0,0,.3); }
+.dark .leaflet-tile { filter: brightness(0.7) contrast(1.1) saturate(0.8); }
+
+/* ---- night mode: translucent whites, gradients, rings, extra tints ---- */
+.dark .bg-white\/95, .dark .bg-white\/90, .dark .bg-white\/80, .dark .bg-white\/70 { background-color: rgba(19, 28, 46, 0.92); }
+.dark .bg-slate-300 { background-color: #3a4a6b; }
+
+/* light "from-*-50" gradient cards become flat dark surfaces */
+.dark [class*="bg-gradient"][class*="from-"][class*="-50"] { background-image: none; background-color: #131c2e; }
+
+.dark .ring-slate-200, .dark .ring-gray-200 { --tw-ring-color: #2a3956; }
+.dark .hover\:bg-slate-200:hover, .dark .hover\:bg-gray-200:hover { background-color: #2a3956; }
+.dark .hover\:text-slate-900:hover, .dark .hover\:text-slate-700:hover { color: #f1f5f9; }
+.dark .text-slate-400, .dark .text-gray-400 { color: #8a9bb8; }
+
+.dark .bg-rose-50, .dark .bg-pink-50 { background-color: rgba(244, 63, 94, 0.12); }
+.dark .bg-rose-100, .dark .bg-pink-100 { background-color: rgba(244, 63, 94, 0.2); }
+.dark .text-rose-600, .dark .text-rose-700, .dark .text-rose-800, .dark .text-rose-900 { color: #fda4af; }
+.dark .bg-sky-50, .dark .bg-cyan-50 { background-color: rgba(14, 165, 233, 0.12); }
+.dark .bg-sky-100, .dark .bg-cyan-100, .dark .bg-blue-200 { background-color: rgba(14, 165, 233, 0.22); }
+.dark .text-sky-600, .dark .text-sky-700, .dark .text-sky-800, .dark .text-cyan-700 { color: #7dd3fc; }
+.dark .bg-indigo-50, .dark .bg-purple-50, .dark .bg-violet-50 { background-color: rgba(139, 92, 246, 0.14); }
+.dark .bg-indigo-100, .dark .bg-purple-100, .dark .bg-violet-100 { background-color: rgba(139, 92, 246, 0.24); }
+.dark .text-indigo-600, .dark .text-indigo-700, .dark .text-purple-600, .dark .text-purple-700, .dark .text-violet-700 { color: #c4b5fd; }
+.dark .bg-red-200 { background-color: rgba(239, 68, 68, 0.28); }
+.dark .border-rose-200, .dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.4); }
+.dark .border-blue-200, .dark .border-blue-100, .dark .border-brand-200, .dark .border-sky-200 { border-color: rgba(20, 184, 166, 0.35); }
+.dark .border-indigo-200, .dark .border-purple-200 { border-color: rgba(139, 92, 246, 0.4); }
+.dark .hover\:bg-blue-50:hover, .dark .hover\:bg-brand-50:hover { background-color: rgba(20, 184, 166, 0.16); }
+.dark .hover\:bg-red-50:hover, .dark .hover\:bg-rose-50:hover { background-color: rgba(239, 68, 68, 0.16); }
+.dark .odd\:bg-white:nth-child(odd), .dark .even\:bg-slate-50:nth-child(even) { background-color: #131c2e; }
+.dark table thead { background-color: #1b2740; }
+.dark .modal, .dark [role="dialog"] { background-color: #131c2e; color: #e2e8f0; }
+
+/* Leaflet popups/controls */
+.dark .leaflet-popup-content-wrapper, .dark .leaflet-popup-tip { background: #131c2e; color: #e2e8f0; }
+.dark .leaflet-bar a { background: #131c2e; color: #e2e8f0; border-color: #2a3956; }
+
+/* SweetAlert2 popups */
+.dark .swal2-popup { background: #131c2e; color: #e2e8f0; }
+.dark .swal2-title, .dark .swal2-html-container { color: #f1f5f9; }

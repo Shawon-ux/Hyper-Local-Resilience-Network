@@ -3,6 +3,7 @@ import Navbar from "./components/Navbar";
 import NotificationListener from "./components/NotificationListener";
 import EmergencyBanner from "./components/EmergencyBanner";
 import ProtectedRoute from "./components/ProtectedRoute";
+import SiteFooter from "./components/SiteFooter";
 
 // Pages from both branches - ALL imports
 import HomePage from "./pages/HomePage.jsx";
@@ -218,14 +219,7 @@ function App() {
         </Routes>
       </main>
 
-      <footer className="bg-white border-t mt-auto">
-        <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-          <p className="text-center text-gray-500 text-sm">
-            &copy; {new Date().getFullYear()} HyperLocal Resilience Network. All
-            rights reserved.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

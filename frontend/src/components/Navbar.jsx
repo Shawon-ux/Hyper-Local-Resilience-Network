@@ -1,16 +1,15 @@
-import { useState, useEffect } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { io } from "socket.io-client";
 import api from "../services/api";
+import ThemeToggle from "./ThemeToggle";
 import {
-  Menu,
-  X,
   Home,
   User,
   LogOut,
   Shield,
-  LayoutDashboard,
+  ShieldCheck,
   Users,
   Box,
   Plus,
@@ -22,7 +21,131 @@ import {
   Trophy,
   Map,
   Radio,
+  HeartHandshake,
+  ClipboardList,
+  LifeBuoy,
 } from "lucide-react";
+
+/* ---------- navigation model ---------- */
+
+const mainLinks = [{ name: "Home", path: "/", icon: Home }];
+
+// Always-visible links for visitors who are not signed in (jump to home sections)
+const publicLinks = [
+  { name: "Features", href: "/#modules" },
+  { name: "How it works", href: "/#how" },
+  { name: "Roles", href: "/#roles" },
+];
+
+const groups = [
+  {
+    key: "community",
+    label: "Community",
+    icon: Users,
+    links: [
+      {
+        name: "Browse Communities",
+        desc: "Find and join your neighborhood",
+        path: "/community",
+        icon: Users,
+      },
+      {
+        name: "My Community",
+        desc: "Members, alerts and activity",
+        path: "/my-community",
+        icon: HeartHandshake,
+      },
+    ],
+  },
+  {
+    key: "safety",
+    label: "Safety",
+    icon: ShieldCheck,
+    links: [
+      {
+        name: "Safe Status",
+        desc: "Mark yourself safe on the live map",
+        path: "/safe-status",
+        icon: Shield,
+      },
+      {
+        name: "Weather Alerts",
+        desc: "Forecasts and crisis predictions",
+        path: "/weather-alerts",
+        icon: AlertTriangle,
+      },
+      {
+        name: "Crisis Center",
+        desc: "Official alerts and emergency mode",
+        path: "/crisis-center",
+        icon: Radio,
+      },
+    ],
+  },
+  {
+    key: "resources",
+    label: "Resources",
+    icon: Box,
+    links: [
+      {
+        name: "Help Center",
+        desc: "Request help, set urgency",
+        path: "/requests",
+        icon: LifeBuoy,
+      },
+      {
+        name: "Matching",
+        desc: "Nearby offers paired to requests",
+        path: "/matching",
+        icon: Map,
+      },
+      {
+        name: "Resource Board",
+        desc: "Share and track what you have",
+        path: "/resources",
+        icon: Box,
+      },
+    ],
+  },
+  {
+    key: "tasks",
+    label: "Tasks",
+    icon: ClipboardList,
+    links: [
+      {
+        name: "Available Tasks",
+        desc: "Micro-tasks neighbors need",
+        path: "/tasks/available",
+        icon: List,
+      },
+      {
+        name: "Post a Task",
+        desc: "Ask for a hand nearby",
+        path: "/tasks/new",
+        icon: Plus,
+      },
+      {
+        name: "My Tasks",
+        desc: "Tasks you posted or accepted",
+        path: "/tasks/mine",
+        icon: ClipboardList,
+      },
+      {
+        name: "Completed",
+        desc: "History and endorsements",
+        path: "/tasks/completed",
+        icon: CheckCircle,
+      },
+    ],
+  },
+];
+
+const desktopLinkClass = ({ isActive }) =>
+  `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+    isActive
+      ? "bg-brand-50 text-brand-700"
+      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+  }`;
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -30,17 +153,16 @@ const Navbar = () => {
   const location = useLocation();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [taskMenuOpen, setTaskMenuOpen] = useState(false);
-  const [safetyMenuOpen, setSafetyMenuOpen] = useState(false);
-  const [resourceMenuOpen, setResourceMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null); // "safety" | "resources" | "tasks" | "user" | null
+  const [scrolled, setScrolled] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [socket, setSocket] = useState(null);
+  const navRef = useRef(null);
 
   const handleLogout = async () => {
     await logout();
     navigate("/login");
-    setShowDropdown(false);
+    setOpenMenu(null);
     setIsOpen(false);
   };
 
@@ -138,404 +260,285 @@ const Navbar = () => {
     };
   }, [user?._id]);
 
-  const closeAllMenus = () => {
-    setTaskMenuOpen(false);
-    setSafetyMenuOpen(false);
-    setResourceMenuOpen(false);
-    setShowDropdown(false);
-  };
+  // Close menus on route change
+  useEffect(() => {
+    setOpenMenu(null);
+    setIsOpen(false);
+  }, [location.pathname]);
 
-  const isActive = (path) => location.pathname === path;
+  // Click-outside + Escape to close dropdowns
+  useEffect(() => {
+    const onPointerDown = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setOpenMenu(null);
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // Elevate the bar once the page scrolls
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const toggleMenu = (key) => setOpenMenu((cur) => (cur === key ? null : key));
 
   const userName = user?.name || "User";
   const userInitial = userName.charAt(0).toUpperCase();
+  const roleLabel =
+    user?.role && user.role !== "resident"
+      ? user.role.charAt(0).toUpperCase() + user.role.slice(1)
+      : null;
 
-  // Navigation Links
-  const mainLinks = [
-    { name: "Home", path: "/", icon: Home },
-    { name: "Community", path: "/community", icon: Users },
-    { name: "My Community", path: "/my-community", icon: Users },
-  ];
-
-  const safetyLinks = [
-    { name: "Safe Status", path: "/safe-status", icon: Shield },
-    { name: "Weather Alerts", path: "/weather-alerts", icon: AlertTriangle },
-    { name: "Crisis Center", path: "/crisis-center", icon: Radio },
-  ];
-
-  const resourceLinks = [
-    { name: "Help Center", path: "/requests", icon: List },
-    { name: "Matching", path: "/matching", icon: Map },
-    { name: "Resource Board", path: "/resources", icon: Box },
-  ];
-
-  const taskLinks = [
-    { name: "Available Tasks", path: "/tasks/available", icon: Users },
-    { name: "Post Task", path: "/tasks/new", icon: Plus },
-    { name: "My Tasks", path: "/tasks/mine", icon: List },
-    { name: "Completed Tasks", path: "/tasks/completed", icon: CheckCircle },
-  ];
+  const groupActive = (group) =>
+    group.links.some((l) => location.pathname.startsWith(l.path));
 
   return (
-    <nav className="bg-white shadow-lg sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
+    <header ref={navRef} className="sticky top-0 z-50 px-3 pt-3 sm:px-6">
+      <div
+        className={`mx-auto max-w-7xl rounded-2xl border transition-all duration-200 ${
+          scrolled
+            ? "border-slate-200 bg-white/95 shadow-lift backdrop-blur-xl dark:border-slate-700"
+            : "border-slate-200/80 bg-white/90 shadow-soft backdrop-blur-md dark:border-slate-700/70"
+        }`}
+      >
+      <nav className="px-4 sm:px-5">
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
           {/* Logo */}
-          <Link to="/" className="flex items-center flex-shrink-0">
-            <Shield className="h-8 w-8 text-blue-600" />
-            <span className="ml-2 text-xl font-bold text-gray-800">
-              HyperLocal
+          <Link to="/" className="group flex shrink-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow transition group-hover:scale-105">
+              <Shield className="h-5 w-5" />
+            </span>
+            <span className="leading-tight">
+              <span className="block text-base font-extrabold tracking-tight text-slate-900">
+                HyperLocal
+              </span>
+              <span className="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-600 sm:block">
+                Resilience Network
+              </span>
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex md:items-center md:space-x-4">
-            {user &&
-              mainLinks.map((link) => (
-                <Link
+          {/* Desktop navigation */}
+          <div className="order-last mb-1 flex w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-slate-100/80 p-1 dark:bg-slate-800/60 lg:order-none lg:mb-0 lg:w-auto lg:justify-start lg:bg-transparent lg:p-0 lg:dark:bg-transparent">
+            {!user &&
+              [mainLinks[0]].map((link) => (
+                <NavLink
                   key={link.path}
                   to={link.path}
-                  className={`px-3 py-2 rounded-md text-sm font-medium transition flex items-center gap-2 ${
-                    isActive(link.path)
-                      ? "bg-blue-100 text-blue-700"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`}
+                  end
+                  className={desktopLinkClass}
                 >
-                  <link.icon className="h-4 w-4" />
                   {link.name}
-                </Link>
+                </NavLink>
               ))}
-
-            {/* Safety Dropdown */}
-            {user && (
-              <div className="relative">
-                <button
-                  onClick={() => {
-                    closeAllMenus();
-                    setSafetyMenuOpen(!safetyMenuOpen);
-                  }}
-                  className={`px-3 py-2 rounded-md text-sm font-medium transition inline-flex items-center gap-2 ${
-                    safetyMenuOpen
-                      ? "bg-blue-100 text-blue-700"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`}
+            {!user &&
+              publicLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
-                  <Shield className="h-4 w-4" />
-                  Safety
-                  <ChevronDown className="h-3 w-3" />
-                </button>
+                  {link.name}
+                </a>
+              ))}
+            {user && (
+              <>
+                {mainLinks.map((link) => (
+                  <NavLink
+                    key={link.path}
+                    to={link.path}
+                    end={link.path === "/"}
+                    className={desktopLinkClass}
+                  >
+                    <link.icon className="hidden h-4 w-4 xl:block" />
+                    {link.name}
+                  </NavLink>
+                ))}
 
-                {safetyMenuOpen && (
-                  <div className="absolute left-0 mt-2 w-48 rounded-md border border-slate-200 bg-white shadow-lg z-50">
-                    {safetyLinks.map((link) => (
-                      <Link
-                        key={link.path}
-                        to={link.path}
-                        onClick={() => setSafetyMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                <span className="mx-1 h-6 w-px bg-slate-200" aria-hidden />
+
+                {groups.map((group) => {
+                  const open = openMenu === group.key;
+                  const active = open || groupActive(group);
+                  return (
+                    <div key={group.key} className="relative">
+                      <button
+                        type="button"
+                        aria-haspopup="menu"
+                        aria-expanded={open}
+                        onClick={() => toggleMenu(group.key)}
+                        className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                          active
+                            ? "bg-brand-50 text-brand-700"
+                            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        }`}
                       >
-                        <link.icon className="h-4 w-4" />
-                        {link.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+                        <group.icon className="hidden h-4 w-4 xl:block" />
+                        {group.label}
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            open ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
 
-            {/* Resources Dropdown */}
-            {user && (
-              <div className="relative">
-                <button
-                  onClick={() => {
-                    closeAllMenus();
-                    setResourceMenuOpen(!resourceMenuOpen);
-                  }}
-                  className={`px-3 py-2 rounded-md text-sm font-medium transition inline-flex items-center gap-2 ${
-                    resourceMenuOpen
-                      ? "bg-blue-100 text-blue-700"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`}
-                >
-                  <Box className="h-4 w-4" />
-                  Resources
-                  <ChevronDown className="h-3 w-3" />
-                </button>
-
-                {resourceMenuOpen && (
-                  <div className="absolute left-0 mt-2 w-48 rounded-md border border-slate-200 bg-white shadow-lg z-50">
-                    {resourceLinks.map((link) => (
-                      <Link
-                        key={link.path}
-                        to={link.path}
-                        onClick={() => setResourceMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
-                      >
-                        <link.icon className="h-4 w-4" />
-                        {link.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Tasks Dropdown */}
-            {user && (
-              <div className="relative">
-                <button
-                  onClick={() => {
-                    closeAllMenus();
-                    setTaskMenuOpen(!taskMenuOpen);
-                  }}
-                  className={`px-3 py-2 rounded-md text-sm font-medium transition inline-flex items-center gap-2 ${
-                    taskMenuOpen
-                      ? "bg-blue-100 text-blue-700"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`}
-                >
-                  <Plus className="h-4 w-4" />
-                  Tasks
-                  <ChevronDown className="h-3 w-3" />
-                </button>
-
-                {taskMenuOpen && (
-                  <div className="absolute left-0 mt-2 w-48 rounded-md border border-slate-200 bg-white shadow-lg z-50">
-                    {taskLinks.map((link) => (
-                      <Link
-                        key={link.path}
-                        to={link.path}
-                        onClick={() => setTaskMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
-                      >
-                        <link.icon className="h-4 w-4" />
-                        {link.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Notifications */}
-            {user && (
-              <Link
-                to="/notifications"
-                className="relative p-2 rounded-full hover:bg-gray-100"
-              >
-                <Bell className="h-5 w-5" />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs px-1.5 rounded-full">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            )}
-
-            {/* User Dropdown */}
-            {user ? (
-              <div className="relative ml-3">
-                <button
-                  onClick={() => {
-                    closeAllMenus();
-                    setShowDropdown(!showDropdown);
-                  }}
-                  className="flex rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <div className="h-8 w-8 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold">
-                    {userInitial}
-                  </div>
-                </button>
-
-                {showDropdown && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border">
-                    <div className="px-4 py-2 text-sm border-b">
-                      <p className="font-medium">{userName}</p>
-                      <p className="text-xs text-gray-500">{user?.email}</p>
+                      {open && (
+                        <div
+                          role="menu"
+                          className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] animate-pop-in rounded-2xl border border-slate-200 bg-white p-2 shadow-lift"
+                        >
+                          {group.links.map((link) => (
+                            <Link
+                              key={link.path}
+                              to={link.path}
+                              role="menuitem"
+                              className="flex items-start gap-3 rounded-xl p-2.5 transition hover:bg-slate-50"
+                            >
+                              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                                <link.icon className="h-5 w-5" />
+                              </span>
+                              <span>
+                                <span className="block text-sm font-semibold text-slate-900">
+                                  {link.name}
+                                </span>
+                                <span className="block text-xs text-slate-500">
+                                  {link.desc}
+                                </span>
+                              </span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
                     </div>
-
-                    <Link
-                      to="/profile"
-                      onClick={() => setShowDropdown(false)}
-                      className="flex items-center px-4 py-2 text-sm hover:bg-gray-100"
-                    >
-                      <User className="mr-2 h-4 w-4" />
-                      Profile
-                    </Link>
-
-                    <Link
-                      to={`/reputation/${user._id}`}
-                      onClick={() => setShowDropdown(false)}
-                      className="flex items-center px-4 py-2 text-sm hover:bg-gray-100 text-blue-600 font-medium"
-                    >
-                      <Trophy className="mr-2 h-4 w-4" />
-                      Reputation Profile
-                    </Link>
-
-                    <button
-                      onClick={handleLogout}
-                      className="flex w-full items-center px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
-                    >
-                      <LogOut className="mr-2 h-4 w-4" />
-                      Logout
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex space-x-2">
-                <Link
-                  to="/login"
-                  className="px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md"
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-3 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                >
-                  Sign Up
-                </Link>
-              </div>
+                  );
+                })}
+              </>
             )}
           </div>
 
-          {/* Mobile menu button */}
-          <button
-            onClick={() => setIsOpen(!isOpen)}
-            className="md:hidden p-2 rounded-md hover:bg-gray-100"
-          >
-            {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile menu */}
-      {isOpen && (
-        <div className="md:hidden border-t">
-          <div className="px-2 pt-2 pb-3 space-y-1">
-            {user &&
-              mainLinks.map((link) => (
-                <Link
-                  key={link.path}
-                  to={link.path}
-                  onClick={() => setIsOpen(false)}
-                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-                >
-                  {link.name}
-                </Link>
-              ))}
-
-            {user && (
+          {/* Right side */}
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle />
+            {user ? (
               <>
-                <div className="border-t pt-2 mt-2">
-                  <p className="px-3 text-xs font-semibold text-gray-500">
-                    SAFETY
-                  </p>
-                  {safetyLinks.map((link) => (
-                    <Link
-                      key={link.path}
-                      to={link.path}
-                      onClick={() => setIsOpen(false)}
-                      className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-                    >
-                      {link.name}
-                    </Link>
-                  ))}
-                </div>
-
-                <div className="border-t pt-2 mt-2">
-                  <p className="px-3 text-xs font-semibold text-gray-500">
-                    RESOURCES
-                  </p>
-                  {resourceLinks.map((link) => (
-                    <Link
-                      key={link.path}
-                      to={link.path}
-                      onClick={() => setIsOpen(false)}
-                      className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-                    >
-                      {link.name}
-                    </Link>
-                  ))}
-                </div>
-
-                <div className="border-t pt-2 mt-2">
-                  <p className="px-3 text-xs font-semibold text-gray-500">
-                    TASKS
-                  </p>
-                  {taskLinks.map((link) => (
-                    <Link
-                      key={link.path}
-                      to={link.path}
-                      onClick={() => setIsOpen(false)}
-                      className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-                    >
-                      {link.name}
-                    </Link>
-                  ))}
-                </div>
-
                 <Link
                   to="/notifications"
-                  onClick={() => setIsOpen(false)}
-                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100 items-center justify-between"
+                  aria-label={`Notifications${
+                    unreadCount ? `, ${unreadCount} unread` : ""
+                  }`}
+                  className="relative rounded-full p-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
-                  Notifications
+                  <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (
-                    <span className="bg-red-600 text-white text-xs px-2 py-1 rounded-full">
-                      {unreadCount}
+                    <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                      {unreadCount > 9 ? "9+" : unreadCount}
                     </span>
                   )}
                 </Link>
 
-                <Link
-                  to="/profile"
-                  onClick={() => setIsOpen(false)}
-                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-                >
-                  Profile
-                </Link>
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === "user"}
+                    onClick={() => toggleMenu("user")}
+                    className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2 transition hover:border-brand-300 hover:shadow-soft"
+                  >
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white">
+                      {userInitial}
+                    </span>
+                    <span className="hidden max-w-[110px] truncate text-sm font-semibold text-slate-700 xl:block">
+                      {userName.split(" ")[0]}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        openMenu === "user" ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
 
-                <Link
-                  to={`/reputation/${user._id}`}
-                  onClick={() => setIsOpen(false)}
-                  className="block px-3 py-2 rounded-md text-base font-medium text-blue-600 hover:bg-gray-100"
-                >
-                  Reputation Profile
-                </Link>
-
-                <button
-                  onClick={handleLogout}
-                  className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-red-600 hover:bg-gray-100"
-                >
-                  Logout
-                </button>
+                  {openMenu === "user" && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 top-full mt-2 w-64 animate-pop-in overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lift"
+                    >
+                      <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {userName}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">
+                          {user?.email}
+                        </p>
+                        {roleLabel && (
+                          <span className="mt-2 inline-block rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
+                            {roleLabel}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-1.5">
+                        <Link
+                          to="/profile"
+                          role="menuitem"
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                        >
+                          <User className="h-4 w-4 text-slate-400" />
+                          My Profile
+                        </Link>
+                        <Link
+                          to={`/reputation/${user._id}`}
+                          role="menuitem"
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                        >
+                          <Trophy className="h-4 w-4 text-amber-500" />
+                          Reputation
+                        </Link>
+                      </div>
+                      <div className="border-t border-slate-100 p-1.5">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={handleLogout}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          Log out
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </>
-            )}
-
-            {!user && (
-              <>
-                <Link
-                  to="/login"
-                  onClick={() => setIsOpen(false)}
-                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-                >
-                  Login
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link to="/login" className="btn-ghost">
+                  Log in
                 </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setIsOpen(false)}
-                  className="block px-3 py-2 rounded-md text-base font-medium bg-blue-600 text-white"
-                >
-                  Sign Up
+                <Link to="/register" className="btn-primary">
+                  Get started
                 </Link>
-              </>
+              </div>
             )}
           </div>
         </div>
-      )}
-    </nav>
+      </nav>
+
+      </div>
+    </header>
   );
 };
 
